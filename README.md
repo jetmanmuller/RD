@@ -17,12 +17,22 @@ If Colab cannot load it (for example, because of private-repository access), dow
 3. Read the introduction. Run each code cell separately with the **▶** button at its left. **Do not click Run all.**
 4. Step 1 checks the required tools and both service domains, then displays the live join procedure. Nothing has been leased yet. If it fails, the error now includes the HTTP status or connection/TLS reason. Run the optional diagnostic cell immediately below step 1 once (honoring any server wait first), copy its output to Arena, and stop. That cell compares Python and curl using public reads only; it does not request work or access keys. Skip it when step 1 succeeds.
 5. Step 2 asks for `YES`, clones/updates the official repository, and checks the reference script against a reviewed SHA-256. If the hash changed, stop and bring the displayed commit/hash to Arena. Do not bypass that guard.
-6. Step 3 initializes private helpers. Step 4 requests the first warmup LINK task, with automatic GitHub linking disabled.
+6. Step 3 initializes private helpers. Step 4 reads the public board, finds the highest-point offerable supported listing, and requests its kind/level group, with automatic GitHub linking disabled. This can select a harder EXTRACT task. See the API limitation below: it is not a guaranteed highest-point assignment.
 7. Copy **only the output marked `COPY TO ARENA`** from step 4 into the Arena conversation. Ask the agent for a single-line answer JSON. Never copy `.pnp/` files, contributor keys, or lease IDs.
 8. While work is in progress, run step 5 manually about every five minutes to renew the lease. A lease lasts 20 minutes after request/renewal, up to six hours total. Stop that task immediately on STOP/410.
 9. Paste the answer JSON, without code fences, into the input box in step 6. This validates locally; it does not submit.
 10. Run step 7 and type `SUBMIT` only when you intend to contribute the answer. Share the confirmation with Arena. Alternatively, step 8 releases a unit without answering.
 11. Return to step 4 for another task only after finishing/releasing the current one. Stop after five requests. Empty/failed requests also count toward this conservative limit.
+
+## Highest-point requests (and updating an existing runtime)
+
+Step 4 now reads the service's public board at `https://pequalnp.com/desk/raredx/board`. It considers only listings with `offerable: true`, supported kinds (`link`, `extract`, `review`), recognized levels, valid unit IDs, and numeric nonnegative point values. It chooses the highest advertised value, with deterministic ID tie-breaking, then requests that listing's kind and level using the unchanged official script.
+
+**Limitation:** the reference script exposes kind/level filters, not an exact-unit-ID or highest-points parameter. The board is a snapshot, and the server decides which eligible unit to assign. This is best-effort targeting of the highest-value available group, **not a guarantee of the global maximum**. The cell prints the actual assigned unit's reported points and warns on a lower value; it never automatically releases/replaces a unit or retries. It does not treat the difficulty level called `open` as the definition of availability. Values represent advertised points, not guaranteed eventual credit.
+
+If you already have a Colab runtime with a contributor key or a held task, **do not reset it or rerun setup to update step 4**. Open [the replacement cell source](notebooks/request_highest_points.py) on GitHub, use its copy button, and replace the entire code cell under step 4 in your **existing notebook** with those contents. Run only that replacement cell. All earlier setup helpers must still be loaded. The replacement preserves the existing key and request counter. If a task is held, it simply redisplays it; finish or explicitly release it before requesting another. The session limit remains five unit requests; public board reads do not consume a unit request. Honor outstanding server wait times first.
+
+The replacement `.py` file is a paste-in Colab cell, not a standalone program; offline tests ensure it stays identical to notebook step 4.
 
 ## Colab HTTP-client compatibility
 

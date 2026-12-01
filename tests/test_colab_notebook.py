@@ -120,6 +120,70 @@ class NotebookTests(unittest.TestCase):
         self.assertIn("show", output.getvalue())
         self.assertEqual(self.ns["session"]()["requests"], 0)
 
+    def request_cell(self):
+        return next(s for s in self.codes if "def highest_point_offer" in s)
+
+    def select_offer(self, rows):
+        exec(self.request_cell().split("\nif held_units():")[0], self.ns)
+        return self.ns["highest_point_offer"]({"gaps": rows})
+
+    def offer(self, number=1, points=9, kind="extract", level="hard", **extra):
+        return dict(id=f"U-{number:016x}", points=points, kind=kind, level=level,
+                    offerable=True, **extra)
+
+    def test_replacement_cell_matches_notebook(self):
+        replacement = NOTEBOOK.parent / "request_highest_points.py"
+        self.assertEqual(replacement.read_text(), self.request_cell())
+
+    def test_highest_points_not_highest_difficulty(self):
+        rows = [self.offer(1, 4, "review", "open"), self.offer(2, 9)]
+        self.assertEqual(self.select_offer(rows)["points"], 9)
+
+    def test_nonofferable_and_unsupported_listings_are_excluded(self):
+        rows = [self.offer(1, 9), self.offer(2, 100, "hypothesize")]
+        unavailable = self.offer(3, 90)
+        unavailable["offerable"] = False
+        rows.append(unavailable)
+        self.assertEqual(self.select_offer(rows)["id"], rows[0]["id"])
+
+    def test_ties_use_deterministic_unit_id(self):
+        self.assertEqual(self.select_offer([self.offer(4), self.offer(2)])["id"],
+                         self.offer(2)["id"])
+
+    def test_no_valid_offers_stops_without_requesting(self):
+        for rows in ([], [None, self.offer(points=True)], [self.offer(level="injected")]):
+            with self.assertRaisesRegex(RuntimeError, "No valid offerable"):
+                self.select_offer(rows)
+        with patch.dict(self.ns, public_get=lambda url: b'{"gaps": []}'):
+            with self.assertRaises(RuntimeError):
+                exec(self.request_cell(), self.ns)
+        self.assertEqual(self.ns["session"]()["requests"], 0)
+
+    def test_uses_one_filtered_request_and_warns_about_lower_value(self):
+        calls = []
+        def fake_rare(*args):
+            calls.append(args)
+            payload = {"gap": {"points": 6}, "lease": {"id": self.lease}}
+            (self.state / f"{self.uid}.json").write_text(json.dumps(payload))
+            return "task data"
+        board = json.dumps({"gaps": [self.offer()]}).encode()
+        with patch.dict(self.ns, public_get=lambda url: board, rare=fake_rare):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                exec(self.request_cell(), self.ns)
+        self.assertEqual(calls, [("next", "--kind", "extract", "--level", "hard")])
+        self.assertIn("below the board target", output.getvalue())
+        self.assertNotIn(self.lease, output.getvalue())
+        self.assertEqual(self.ns["session"]()["requests"], 1)
+
+    def test_failed_lease_request_still_counts(self):
+        def fail(*args):
+            raise RuntimeError("network error")
+        board = json.dumps({"gaps": [self.offer()]}).encode()
+        with patch.dict(self.ns, public_get=lambda url: board, rare=fail):
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError):
+                exec(self.request_cell(), self.ns)
+        self.assertEqual(self.ns["session"]()["requests"], 1)
+
     def public_get_function(self):
         source = next(s for s in self.codes if "def public_get" in s)
         function = source[source.index("def public_get"):source.index("\njoin_text =")]
