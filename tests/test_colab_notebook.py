@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 import time
 import unittest
+import urllib.error
+import urllib.request
 from unittest.mock import patch
 
 NOTEBOOK = Path(__file__).resolve().parents[1] / "notebooks/rare_diseases_starter.ipynb"
@@ -117,6 +119,39 @@ class NotebookTests(unittest.TestCase):
             exec(request_cell, self.ns)
         self.assertIn("show", output.getvalue())
         self.assertEqual(self.ns["session"]()["requests"], 0)
+
+    def public_get_function(self):
+        source = next(s for s in self.codes if "def public_get" in s)
+        function = source[source.index("def public_get"):source.index("\njoin_text =")]
+        ns = {"urllib": __import__("urllib")}
+        exec(function, ns)
+        return ns["public_get"]
+
+    @patch("urllib.request.urlopen")
+    def test_public_read_reports_http_status_and_retry_without_body(self, open_url):
+        open_url.side_effect = urllib.error.HTTPError(
+            "https://example.test", 403, "Forbidden", {"Retry-After": "60"}, None)
+        with self.assertRaisesRegex(RuntimeError, "HTTP 403; Retry-After: 60"):
+            self.public_get_function()("https://example.test")
+
+    @patch("urllib.request.urlopen")
+    def test_public_read_reports_network_reason(self, open_url):
+        open_url.side_effect = urllib.error.URLError(OSError("DNS lookup failed"))
+        with self.assertRaisesRegex(RuntimeError, "OSError: DNS lookup failed"):
+            self.public_get_function()("https://example.test")
+
+    @patch("time.sleep")
+    @patch("subprocess.run")
+    @patch("urllib.request.urlopen")
+    def test_diagnostics_stop_on_server_wait(self, open_url, run, sleep):
+        open_url.side_effect = urllib.error.HTTPError(
+            "https://example.test", 429, "Too many requests", {"Retry-After": "60"}, None)
+        diagnostic = next(s for s in self.codes if s.startswith("# Standalone diagnostics"))
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            exec(diagnostic, {})
+        self.assertIn("Server requested a wait", output.getvalue())
+        self.assertEqual(open_url.call_count, 1)
+        run.assert_not_called()
 
     def test_script_guard_rejects_unreviewed_changes(self):
         setup = next(s for s in self.codes if "def verify_script" in s)

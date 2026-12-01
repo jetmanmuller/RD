@@ -15,7 +15,7 @@ If Colab cannot load it (for example, because of private-repository access), dow
 1. Open the notebook and connect to a normal **CPU** runtime. No GPU or paid tier is required by this notebook.
 2. Keep the notebook private. You may save a private notebook copy to your Google Drive, but that saves notebook cells/outputs—not the private runtime files.
 3. Read the introduction. Run each code cell separately with the **▶** button at its left. **Do not click Run all.**
-4. Step 1 checks the required tools and both service domains, then displays the live join procedure. Nothing has been leased yet.
+4. Step 1 checks the required tools and both service domains, then displays the live join procedure. Nothing has been leased yet. If it fails, the error now includes the HTTP status or connection/TLS reason. Run the optional diagnostic cell immediately below step 1 once (honoring any server wait first), copy its output to Arena, and stop. That cell compares Python and curl using public reads only; it does not request work or access keys. Skip it when step 1 succeeds.
 5. Step 2 asks for `YES`, clones/updates the official repository, and checks the reference script against a reviewed SHA-256. If the hash changed, stop and bring the displayed commit/hash to Arena. Do not bypass that guard.
 6. Step 3 initializes private helpers. Step 4 requests the first warmup LINK task, with automatic GitHub linking disabled.
 7. Copy **only the output marked `COPY TO ARENA`** from step 4 into the Arena conversation. Ask the agent for a single-line answer JSON. Never copy `.pnp/` files, contributor keys, or lease IDs.
