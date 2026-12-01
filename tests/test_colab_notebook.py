@@ -123,22 +123,50 @@ class NotebookTests(unittest.TestCase):
     def public_get_function(self):
         source = next(s for s in self.codes if "def public_get" in s)
         function = source[source.index("def public_get"):source.index("\njoin_text =")]
-        ns = {"urllib": __import__("urllib")}
+        ns = {"subprocess": subprocess}
         exec(function, ns)
         return ns["public_get"]
 
-    @patch("urllib.request.urlopen")
-    def test_public_read_reports_http_status_and_retry_without_body(self, open_url):
-        open_url.side_effect = urllib.error.HTTPError(
-            "https://example.test", 403, "Forbidden", {"Retry-After": "60"}, None)
-        with self.assertRaisesRegex(RuntimeError, "HTTP 403; Retry-After: 60"):
+    @patch("subprocess.run")
+    def test_public_curl_read_preserves_exact_body_and_tls(self, run):
+        body = "Procedure: café\n\n".encode()
+        run.return_value = subprocess.CompletedProcess([], 0, body + b"\n200", b"")
+        self.assertEqual(self.public_get_function()("https://example.test"), body)
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "curl")
+        self.assertIn("--fail", command)
+        self.assertIn("--proto", command)
+        self.assertNotIn("--insecure", command)
+        self.assertNotIn("-k", command)
+        self.assertNotIn("--retry", command)
+        self.assertNotIn("--user-agent", command)
+        self.assertEqual(run.call_args.kwargs["timeout"], 35)
+
+    @patch("subprocess.run")
+    def test_public_read_reports_http_status_without_body(self, run):
+        run.return_value = subprocess.CompletedProcess([], 22, b"private error body\n403", b"HTTP error")
+        with self.assertRaisesRegex(RuntimeError, "HTTP 403") as caught:
+            self.public_get_function()("https://example.test")
+        self.assertNotIn("private error body", str(caught.exception))
+
+    @patch("subprocess.run")
+    def test_public_read_reports_network_reason(self, run):
+        run.return_value = subprocess.CompletedProcess([], 6, b"\n000", b"Could not resolve host")
+        with self.assertRaisesRegex(RuntimeError, "curl exit 6; HTTP 000; Could not resolve host"):
             self.public_get_function()("https://example.test")
 
-    @patch("urllib.request.urlopen")
-    def test_public_read_reports_network_reason(self, open_url):
-        open_url.side_effect = urllib.error.URLError(OSError("DNS lookup failed"))
-        with self.assertRaisesRegex(RuntimeError, "OSError: DNS lookup failed"):
+    @patch("subprocess.run")
+    def test_public_read_handles_timeout(self, run):
+        run.side_effect = subprocess.TimeoutExpired("curl", 35)
+        with self.assertRaisesRegex(RuntimeError, "TimeoutExpired"):
             self.public_get_function()("https://example.test")
+
+    @patch("subprocess.run")
+    def test_public_read_does_not_accept_redirect_or_missing_status(self, run):
+        for output in (b"\n301", b"no status"):
+            run.return_value = subprocess.CompletedProcess([], 0, output, b"")
+            with self.assertRaises(RuntimeError):
+                self.public_get_function()("https://example.test")
 
     @patch("time.sleep")
     @patch("subprocess.run")

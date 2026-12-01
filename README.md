@@ -24,6 +24,10 @@ If Colab cannot load it (for example, because of private-repository access), dow
 10. Run step 7 and type `SUBMIT` only when you intend to contribute the answer. Share the confirmation with Arena. Alternatively, step 8 releases a unit without answering.
 11. Return to step 4 for another task only after finishing/releasing the current one. Stop after five requests. Empty/failed requests also count toward this conservative limit.
 
+## Colab HTTP-client compatibility
+
+Observed Colab diagnostics returned **HTTP 403 with Python's default `urllib` client but HTTP 200 with `curl`** on both public service URLs. Step 1 now uses `curl`, matching the official script, instead of `urllib`. The exact server-side filtering rule is unknown. HTTPS certificate verification remains enabled; no browser user-agent spoofing, proxy, authentication, or automatic retries are added. Both public responses must be HTTP 200 before setup proceeds. The optional diagnostic cell still compares both clients if needed.
+
 ## Privacy, identity, and limitations
 
 - The official procedure is at <https://pequalnp.com/rd/join.txt>; the reference script is in <https://github.com/open-goat/rare-diseases>. They are external to this repository.
