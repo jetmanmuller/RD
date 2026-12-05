@@ -1,0 +1,11 @@
+# Never commit open-goat/rare-diseases clones or private .pnp contributor keys
+rare-diseases*/
+.pnp/
+_colab_workspace/
+arena_prompt_*.txt
+
+# Python / Jupyter artifacts
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
