@@ -1,8 +1,17 @@
-# Never commit open-goat/rare-diseases clones or private .pnp contributor keys
-rare-diseases*/
+# Never commit OpenGoat state directories, private contributor keys, or temp workspaces
+.opengoat/
+.opengoat_rd_backup/
 .pnp/
+.pequalnp_rd_backup/
+rare-diseases*/
 _colab_workspace/
+_og_tap_build_*/
 arena_prompt_*.txt
+og_install_audited.sh
+*.pyz
+envelope.json
+receipt.json
+handed.json
 
 # Python / Jupyter artifacts
 __pycache__/
